@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Debug;
 use std::io::{Read, Write};
 use std::ops::{Deref, DerefMut};
@@ -130,7 +130,7 @@ impl TryFrom<ElementData> for i64 {
 
 #[derive(PartialEq, Clone, Debug)]
 pub struct XmlElement {
-    pub attributes: HashMap<String, String>,
+    pub attributes: BTreeMap<String, String>,
     pub name: Arc<str>,
     pub data: ElementData,
 }
