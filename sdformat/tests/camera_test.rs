@@ -61,7 +61,7 @@ fn test_geometry_enum() {
     assert!(matches!(fr.unwrap(), SdfGeometry::Box(_)));
 }
 
-use sdformat::{ElementData, SdfPlugin};
+use sdformat::{ElementData, ElementMap, SdfParams, SdfPlugin, XmlElement};
 #[test]
 fn test_plugin() {
     let test_plugin_content = |fr: &SdfPlugin| {
@@ -116,6 +116,64 @@ fn test_plugin() {
     plugin.elements.for_each("box", |elem| {
         assert_eq!(elem.attributes.get("hello"), Some(&"world".to_string()));
     });
+}
+
+#[test]
+fn test_xml_element_deterministic_attribute_serialization() {
+    let input = concat!(
+        r#"<plugin name="gui" filename="WorldControl">"#,
+        r#"<gz-gui>"#,
+        r#"<property z="1" type="double" key="height" a="0">72</property>"#,
+        r#"<anchors target="3D View">"#,
+        r#"<line target="left" own="left"></line>"#,
+        r#"</anchors>"#,
+        r#"</gz-gui>"#,
+        r#"</plugin>"#,
+    );
+    let expected = concat!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+        r#"<plugin name="gui" filename="WorldControl">"#,
+        r#"<gz-gui>"#,
+        r#"<property a="0" key="height" type="double" z="1">72</property>"#,
+        r#"<anchors target="3D View">"#,
+        r#"<line own="left" target="left"></line>"#,
+        r#"</anchors>"#,
+        r#"</gz-gui>"#,
+        r#"</plugin>"#,
+    );
+
+    // Repeat across fresh deserializations so randomized HashMap seeds would fail reliably.
+    for _ in 0..10 {
+        let plugin = from_str::<SdfPlugin>(input).unwrap();
+        let serialized = yaserde::ser::to_string(&plugin).unwrap();
+        assert_eq!(serialized, expected);
+    }
+
+    // Verify programmatically constructed XmlElement in SdfParams as well.
+    let mut elem = XmlElement {
+        name: "door".into(),
+        ..Default::default()
+    };
+    elem.attributes.insert("type".into(), "SlidingDoor".into());
+    elem.attributes
+        .insert("right_joint_name".into(), "door_joint".into());
+    elem.attributes.insert("name".into(), "entrance".into());
+    elem.attributes
+        .insert("left_joint_name".into(), "empty_joint".into());
+
+    let mut elements = ElementMap::default();
+    elements.push(elem);
+    let params = SdfParams(elements);
+    let serialized = yaserde::ser::to_string(&params).unwrap();
+    assert_eq!(
+        serialized,
+        concat!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+            r#"<experimental:params>"#,
+            r#"<door left_joint_name="empty_joint" name="entrance" right_joint_name="door_joint" type="SlidingDoor"></door>"#,
+            r#"</experimental:params>"#,
+        )
+    );
 }
 
 use sdformat::SdfLight;
